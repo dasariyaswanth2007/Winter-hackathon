@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: blanket_run
+      POSTGRES_USER: blanket_admin
+      POSTGRES_PASSWORD: local_dev_password
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  localstack:
+    image: localstack/localstack:3.8
+    ports:
+      - '4566:4566'
+    environment:
+      SERVICES: s3,sqs,sns,lambda
+      AWS_DEFAULT_REGION: us-east-1
+
+  backend:
+    build: ./backend
+    depends_on:
+      - postgres
+      - localstack
+    ports:
+      - '8080:8080'
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/blanket_run
+      DB_USER: blanket_admin
+      DB_PASSWORD: local_dev_password
+      DEV_AUTH_MODE: 'true'
+      AWS_ENDPOINT_OVERRIDE: http://localstack:4566
+      AWS_REGION: us-east-1
+      S3_BUCKET_NAME: blanket-run-media-local
+      SQS_NOTIFICATION_QUEUE_URL: http://localstack:4566/000000000000/blanket-run-notifications
+
+volumes:
+  pgdata:
+

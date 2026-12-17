@@ -1,0 +1,121 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Blanket Run — Winter Relief Coordination AWS Infrastructure (Cognito, S3, SQS, Lambda, SNS, CloudWatch)
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: dev
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Optional email endpoint subscribed to SNS winter-relief alerts
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
+
+Resources:
+  # 1. Amazon Cognito User Pool + App Client
+  BlanketRunUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub blanket-run-users-${EnvironmentName}
+      AutoVerifiedAttributes:
+        - email
+      UsernameAttributes:
+        - email
+      Schema:
+        - Name: custom:role
+          AttributeDataType: String
+          Mutable: true
+
+  BlanketRunUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub blanket-run-web-${EnvironmentName}
+      UserPoolId: !Ref BlanketRunUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+
+  # 2. Amazon S3 Private Media Bucket (Donation Photos & Handover Proof)
+  MediaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub blanket-run-media-${EnvironmentName}-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [PUT, GET]
+            AllowedOrigins: ['*']
+            AllowedHeaders: ['*']
+            MaxAge: 3000
+
+  # 3. Amazon SQS Queue + Dead-Letter Queue for Async Notifications
+  NotificationDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub blanket-run-notifications-dlq-${EnvironmentName}
+
+  NotificationQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub blanket-run-notifications-${EnvironmentName}
+      VisibilityTimeout: 60
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt NotificationDLQ.Arn
+        maxReceiveCount: 3
+
+  # 4. Amazon SNS Topic for Fan-Out Alerts
+  ReliefAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub blanket-run-alerts-${EnvironmentName}
+
+  ReliefAlertEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref ReliefAlertsTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  # 5. AWS Lambda Notification Processor (Least-Privilege IAM)
+  NotificationProcessorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub blanket-run-notify-worker-${EnvironmentName}
+      Runtime: nodejs20.x
+      Handler: notification-processor.handler
+      CodeUri: ./lambda/
+      Timeout: 30
+      Environment:
+        Variables:
+          SNS_TOPIC_ARN: !Ref ReliefAlertsTopic
+      Policies:
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt ReliefAlertsTopic.TopicName
+      Events:
+        SqsTrigger:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt NotificationQueue.Arn
+            BatchSize: 5
+
+Outputs:
+  CognitoUserPoolId:
+    Value: !Ref BlanketRunUserPool
+  CognitoClientId:
+    Value: !Ref BlanketRunUserPoolClient
+  MediaBucketName:
+    Value: !Ref MediaBucket
+  NotificationQueueUrl:
+    Value: !Ref NotificationQueue
+  ReliefAlertsTopicArn:
+    Value: !Ref ReliefAlertsTopic
+
