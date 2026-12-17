@@ -14,7 +14,14 @@ export const AiInspectionPage: React.FC = () => {
   const { user } = useAuth();
   const { state, notify, refreshState } = usePlatform();
 
-  const [selectedId, setSelectedId] = useState(state.donations[0]?.id || '');
+  const scopedDonations = React.useMemo(() => {
+    if (user?.role === 'CENTRE_STAFF' && user.organisationId) {
+      return state.donations.filter((d) => d.centreId === user.organisationId);
+    }
+    return state.donations;
+  }, [state.donations, user]);
+
+  const [selectedId, setSelectedId] = useState(scopedDonations[0]?.id || '');
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [outcome, setOutcome] =
     useState<NonNullable<Donation['inspectionOutcome']>>('POTENTIALLY_USABLE');
@@ -25,7 +32,7 @@ export const AiInspectionPage: React.FC = () => {
   } | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
 
-  const selectedDonation = state.donations.find((d) => d.id === selectedId);
+  const selectedDonation = scopedDonations.find((d) => d.id === selectedId);
 
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -145,7 +152,7 @@ export const AiInspectionPage: React.FC = () => {
                 }}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs dark:border-slate-700 dark:bg-navy-950"
               >
-                {state.donations.map((d) => (
+                {scopedDonations.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.batchCode} — {ITEM_CATEGORY_LABELS[d.itemType]} ({d.condition})
                   </option>
@@ -225,7 +232,7 @@ export const AiInspectionPage: React.FC = () => {
             subtitle="Recent batch inspection outcomes verified by staff"
           />
           <div className="space-y-2.5">
-            {state.donations.slice(0, 8).map((d) => (
+            {scopedDonations.slice(0, 8).map((d) => (
               <div
                 key={d.id}
                 className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 p-3 text-xs dark:border-slate-800"

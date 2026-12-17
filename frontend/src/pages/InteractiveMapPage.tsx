@@ -28,23 +28,44 @@ export const InteractiveMapPage: React.FC = () => {
 
   const centres = useMemo(
     () =>
-      state.organisations.filter(
-        (o) => o.type === 'COLLECTION_CENTRE' && o.approvalStatus === 'APPROVED'
-      ),
-    [state.organisations]
+      state.organisations.filter((o) => {
+        if (o.type !== 'COLLECTION_CENTRE' || o.approvalStatus !== 'APPROVED') return false;
+        if (user?.role === 'CENTRE_STAFF' && user.organisationId) {
+          return o.id === user.organisationId;
+        }
+        return true;
+      }),
+    [state.organisations, user]
   );
 
   const shelters = useMemo(
     () =>
-      state.organisations.filter(
-        (o) => o.type === 'SHELTER' && o.approvalStatus === 'APPROVED'
-      ),
-    [state.organisations]
+      state.organisations.filter((o) => {
+        if (o.type !== 'SHELTER' || o.approvalStatus !== 'APPROVED') return false;
+        if (user?.role === 'SHELTER_COORDINATOR' && user.organisationId) {
+          return o.id === user.organisationId;
+        }
+        return true;
+      }),
+    [state.organisations, user]
   );
 
   const activeOrAvailableTasks = useMemo(
-    () => state.tasks.filter((t) => t.status !== 'RECEIPT_CONFIRMED'),
-    [state.tasks]
+    () =>
+      state.tasks.filter((t) => {
+        if (t.status === 'RECEIPT_CONFIRMED') return false;
+        if (user?.role === 'CENTRE_STAFF' && user.organisationId) {
+          return t.pickupCentreId === user.organisationId;
+        }
+        if (user?.role === 'SHELTER_COORDINATOR' && user.organisationId) {
+          return t.destinationShelterId === user.organisationId;
+        }
+        if (user?.role === 'VOLUNTEER' && user.id) {
+          return t.status === 'AVAILABLE' || t.volunteerId === user.id;
+        }
+        return true;
+      }),
+    [state.tasks, user]
   );
 
   useEffect(() => {

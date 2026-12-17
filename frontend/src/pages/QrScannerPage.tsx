@@ -23,16 +23,31 @@ export const QrScannerPage: React.FC = () => {
   const { user } = useAuth();
   const { state, notify, refreshState } = usePlatform();
 
+  const scopedTasks = useMemo(() => {
+    return state.tasks.filter((t) => {
+      if (user?.role === 'CENTRE_STAFF' && user.organisationId) {
+        return t.pickupCentreId === user.organisationId;
+      }
+      if (user?.role === 'SHELTER_COORDINATOR' && user.organisationId) {
+        return t.destinationShelterId === user.organisationId;
+      }
+      if (user?.role === 'VOLUNTEER' && user.id) {
+        return t.volunteerId === user.id;
+      }
+      return true;
+    });
+  }, [state.tasks, user]);
+
   const [qrInput, setQrInput] = useState(
-    state.tasks.find((t) => t.status === 'CLAIMED' || t.status === 'PICKED_UP' || t.status === 'DELIVERED')
-      ?.qrCodeValue || state.tasks[0]?.qrCodeValue || ''
+    scopedTasks.find((t) => t.status === 'CLAIMED' || t.status === 'PICKED_UP' || t.status === 'DELIVERED')
+      ?.qrCodeValue || scopedTasks[0]?.qrCodeValue || ''
   );
   const [scanNote, setScanNote] = useState('');
-  const [selectedTaskId, setSelectedTaskId] = useState(state.tasks[0]?.id || '');
+  const [selectedTaskId, setSelectedTaskId] = useState(scopedTasks[0]?.id || '');
 
   const selectedTask = useMemo(
-    () => state.tasks.find((t) => t.id === selectedTaskId) || state.tasks[0],
-    [state.tasks, selectedTaskId]
+    () => scopedTasks.find((t) => t.id === selectedTaskId) || scopedTasks[0],
+    [scopedTasks, selectedTaskId]
   );
 
   const journeyEvents = useMemo(() => {
@@ -95,16 +110,20 @@ export const QrScannerPage: React.FC = () => {
                 value={selectedTaskId}
                 onChange={(e) => {
                   setSelectedTaskId(e.target.value);
-                  const found = state.tasks.find((t) => t.id === e.target.value);
+                  const found = scopedTasks.find((t) => t.id === e.target.value);
                   if (found) setQrInput(found.qrCodeValue);
                 }}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs dark:border-slate-700 dark:bg-navy-950"
               >
-                {state.tasks.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.taskCode} — {t.status} ({t.volunteerName || 'Unassigned'})
-                  </option>
-                ))}
+                {scopedTasks.length === 0 ? (
+                  <option value="">No tasks assigned to your scope</option>
+                ) : (
+                  scopedTasks.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.taskCode} — {t.status} ({t.volunteerName || 'Unassigned'})
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 

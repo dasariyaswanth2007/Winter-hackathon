@@ -20,10 +20,13 @@ export const SheltersPage: React.FC = () => {
   const [receivedQty, setReceivedQty] = useState('');
   const [issueNotes, setIssueNotes] = useState('');
 
-  const shelters = useMemo(
-    () => state.organisations.filter((o) => o.type === 'SHELTER'),
-    [state.organisations]
-  );
+  const shelters = useMemo(() => {
+    const all = state.organisations.filter((o) => o.type === 'SHELTER');
+    if (user?.role === 'SHELTER_COORDINATOR' && user.organisationId) {
+      return all.filter((s) => s.id === user.organisationId);
+    }
+    return all;
+  }, [state.organisations, user]);
 
   const myShelterId = user?.role === 'SHELTER_COORDINATOR' ? user.organisationId : undefined;
   const myShelter = shelters.find((s) => s.id === myShelterId) || shelters[0];
@@ -170,8 +173,16 @@ export const SheltersPage: React.FC = () => {
       {/* Shelter Directory */}
       <Card>
         <CardHeader
-          title="Registered Shelters & NGOs"
-          subtitle="Protected refuge street addresses are concealed unless authorized"
+          title={
+            user?.role === 'SHELTER_COORDINATOR'
+              ? 'My Shelter Profile & Capacity'
+              : 'Registered Shelters & NGOs'
+          }
+          subtitle={
+            user?.role === 'SHELTER_COORDINATOR'
+              ? 'Your organisation details and verified stock status'
+              : 'Protected refuge street addresses are concealed unless authorized'
+          }
         />
         <div className="grid gap-4 md:grid-cols-2">
           {shelters.map((s) => {

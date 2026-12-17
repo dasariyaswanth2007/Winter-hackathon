@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Truck } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import { usePlatform } from '../contexts/PlatformContext';
 import { TaskStatus } from '../types/domain';
 import { Badge } from '../components/ui/Badge';
@@ -22,13 +23,29 @@ const STATUS_FLOW: TaskStatus[] = [
 ];
 
 export const DeliveryTrackingPage: React.FC = () => {
+  const { user } = useAuth();
   const { state } = usePlatform();
   const [statusFilter, setStatusFilter] = useState<TaskStatus | 'ALL'>('ALL');
 
+  const scopedTasks = useMemo(() => {
+    return state.tasks.filter((t) => {
+      if (user?.role === 'CENTRE_STAFF' && user.organisationId) {
+        return t.pickupCentreId === user.organisationId;
+      }
+      if (user?.role === 'SHELTER_COORDINATOR' && user.organisationId) {
+        return t.destinationShelterId === user.organisationId;
+      }
+      if (user?.role === 'VOLUNTEER' && user.id) {
+        return t.volunteerId === user.id;
+      }
+      return true;
+    });
+  }, [state.tasks, user]);
+
   const tasks = useMemo(() => {
-    if (statusFilter === 'ALL') return state.tasks;
-    return state.tasks.filter((t) => t.status === statusFilter);
-  }, [state.tasks, statusFilter]);
+    if (statusFilter === 'ALL') return scopedTasks;
+    return scopedTasks.filter((t) => t.status === statusFilter);
+  }, [scopedTasks, statusFilter]);
 
   return (
     <div className="space-y-6">
@@ -46,7 +63,7 @@ export const DeliveryTrackingPage: React.FC = () => {
           onChange={(e) => setStatusFilter(e.target.value as TaskStatus | 'ALL')}
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-navy-950"
         >
-          <option value="ALL">All Statuses ({state.tasks.length})</option>
+          <option value="ALL">All Statuses ({scopedTasks.length})</option>
           {STATUS_FLOW.map((s) => (
             <option key={s} value={s}>
               {TASK_STATUS_LABELS[s]}

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Boxes, Download, History } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import { usePlatform } from '../contexts/PlatformContext';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -11,11 +12,24 @@ import {
 } from '../utils/formatters';
 
 export const InventoryPage: React.FC = () => {
+  const { user } = useAuth();
   const { state } = usePlatform();
   const [selectedBatchId, setSelectedBatchId] = useState<string>('ALL');
 
+  const scopedDonations = useMemo(() => {
+    if (user?.role === 'CENTRE_STAFF' && user.organisationId) {
+      return state.donations.filter((d) => d.centreId === user.organisationId);
+    }
+    return state.donations;
+  }, [state.donations, user]);
+
+  const scopedDonationIds = useMemo(
+    () => new Set(scopedDonations.map((d) => d.id)),
+    [scopedDonations]
+  );
+
   const summary = useMemo(() => {
-    return state.donations.reduce(
+    return scopedDonations.reduce(
       (acc, d) => ({
         received: acc.received + d.quantityReceived,
         available: acc.available + d.quantityAvailable,
@@ -25,12 +39,13 @@ export const InventoryPage: React.FC = () => {
       }),
       { received: 0, available: 0, allocated: 0, dispatched: 0, delivered: 0 }
     );
-  }, [state.donations]);
+  }, [scopedDonations]);
 
   const movements = useMemo(() => {
-    if (selectedBatchId === 'ALL') return state.stockMovements;
-    return state.stockMovements.filter((m) => m.donationId === selectedBatchId);
-  }, [state.stockMovements, selectedBatchId]);
+    const base = state.stockMovements.filter((m) => scopedDonationIds.has(m.donationId));
+    if (selectedBatchId === 'ALL') return base;
+    return base.filter((m) => m.donationId === selectedBatchId);
+  }, [state.stockMovements, scopedDonationIds, selectedBatchId]);
 
   return (
     <div className="space-y-6">
@@ -110,7 +125,7 @@ export const InventoryPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {state.donations.map((d) => (
+              {scopedDonations.map((d) => (
                 <tr
                   key={d.id}
                   onClick={() => setSelectedBatchId(d.id === selectedBatchId ? 'ALL' : d.id)}

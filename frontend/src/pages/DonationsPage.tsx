@@ -19,9 +19,12 @@ export const DonationsPage: React.FC = () => {
   const centres = useMemo(
     () =>
       state.organisations.filter(
-        (o) => o.type === 'COLLECTION_CENTRE' && o.approvalStatus === 'APPROVED'
+        (o) =>
+          o.type === 'COLLECTION_CENTRE' &&
+          o.approvalStatus === 'APPROVED' &&
+          (user?.role !== 'CENTRE_STAFF' || !user.organisationId || o.id === user.organisationId)
       ),
-    [state.organisations]
+    [state.organisations, user]
   );
 
   const [search, setSearch] = useState('');
@@ -48,6 +51,9 @@ export const DonationsPage: React.FC = () => {
 
   const filtered = useMemo(() => {
     return state.donations.filter((d) => {
+      if (user?.role === 'CENTRE_STAFF' && user.organisationId && d.centreId !== user.organisationId) {
+        return false;
+      }
       const q = search.trim().toLowerCase();
       const matchesSearch =
         !q ||
@@ -58,7 +64,7 @@ export const DonationsPage: React.FC = () => {
       const matchesCond = filterCondition === 'ALL' || d.condition === filterCondition;
       return matchesSearch && matchesType && matchesCond;
     });
-  }, [state.donations, search, filterType, filterCondition]);
+  }, [state.donations, search, filterType, filterCondition, user]);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -382,6 +388,7 @@ export const DonationsPage: React.FC = () => {
               <select
                 value={centreId}
                 onChange={(e) => setCentreId(e.target.value)}
+                disabled={user?.role === 'CENTRE_STAFF' && Boolean(user.organisationId)}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-navy-950 dark:text-white"
               >
                 {centres.map((c) => (

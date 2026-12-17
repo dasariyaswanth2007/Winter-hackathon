@@ -53,7 +53,7 @@ const NAV_ITEMS: NavItem[] = [
     to: '/volunteer',
     label: 'Volunteer Hub',
     icon: <Truck className="h-4 w-4" />,
-    roles: ['VOLUNTEER', 'ADMIN'],
+    roles: ['VOLUNTEER'],
   },
   {
     to: '/donations',
@@ -89,7 +89,7 @@ const NAV_ITEMS: NavItem[] = [
     to: '/tasks',
     label: 'Available Tasks',
     icon: <Activity className="h-4 w-4" />,
-    roles: ['VOLUNTEER', 'ADMIN'],
+    roles: ['VOLUNTEER'],
   },
   {
     to: '/deliveries',
@@ -107,7 +107,7 @@ const NAV_ITEMS: NavItem[] = [
     to: '/intelligence',
     label: 'Winter Intelligence',
     icon: <Snowflake className="h-4 w-4" />,
-    roles: ['ADMIN', 'SHELTER_COORDINATOR', 'CENTRE_STAFF'],
+    roles: ['ADMIN', 'SHELTER_COORDINATOR'],
   },
   {
     to: '/ai-inspection',
@@ -119,7 +119,7 @@ const NAV_ITEMS: NavItem[] = [
     to: '/analytics',
     label: 'Impact Analytics',
     icon: <BarChart3 className="h-4 w-4" />,
-    roles: ['ADMIN', 'CENTRE_STAFF', 'SHELTER_COORDINATOR'],
+    roles: ['ADMIN'],
   },
   {
     to: '/map',

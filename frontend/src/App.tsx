@@ -83,14 +83,11 @@ export const App: React.FC = () => {
               />
               <Route
                 path="/volunteer"
-                element={withDashboardLayout(<VolunteerDashboardPage />, [
-                  'VOLUNTEER',
-                  'ADMIN',
-                ])}
+                element={withDashboardLayout(<VolunteerDashboardPage />, ['VOLUNTEER'])}
               />
               <Route
                 path="/tasks"
-                element={withDashboardLayout(<AvailableTasksPage />, ['VOLUNTEER', 'ADMIN'])}
+                element={withDashboardLayout(<AvailableTasksPage />, ['VOLUNTEER'])}
               />
               <Route
                 path="/deliveries"
@@ -105,7 +102,6 @@ export const App: React.FC = () => {
                 element={withDashboardLayout(<WinterIntelligencePage />, [
                   'ADMIN',
                   'SHELTER_COORDINATOR',
-                  'CENTRE_STAFF',
                 ])}
               />
               <Route
@@ -117,11 +113,7 @@ export const App: React.FC = () => {
               />
               <Route
                 path="/analytics"
-                element={withDashboardLayout(<ImpactAnalyticsPage />, [
-                  'ADMIN',
-                  'CENTRE_STAFF',
-                  'SHELTER_COORDINATOR',
-                ])}
+                element={withDashboardLayout(<ImpactAnalyticsPage />, ['ADMIN'])}
               />
               <Route
                 path="/map"

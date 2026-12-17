@@ -15,15 +15,17 @@ export const WinterIntelligencePage: React.FC = () => {
   const { user } = useAuth();
   const { state } = usePlatform();
 
-  const assessments = useMemo(
-    () =>
-      computeWinterRiskAssessments(
-        state.organisations,
-        state.requests,
-        isWeatherConfigured
-      ),
-    [state.organisations, state.requests]
-  );
+  const assessments = useMemo(() => {
+    const all = computeWinterRiskAssessments(
+      state.organisations,
+      state.requests,
+      isWeatherConfigured
+    );
+    if (user?.role === 'SHELTER_COORDINATOR' && user.organisationId) {
+      return all.filter((a) => a.shelterId === user.organisationId);
+    }
+    return all;
+  }, [state.organisations, state.requests, user]);
 
   const criticalCount = assessments.filter((a) => a.category === 'CRITICAL').length;
   const highCount = assessments.filter((a) => a.category === 'HIGH').length;

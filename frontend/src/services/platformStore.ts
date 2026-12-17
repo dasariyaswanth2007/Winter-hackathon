@@ -393,6 +393,9 @@ export class LocalCoordinationEngine {
     if (!centre) {
       throw new PlatformError('Selected collection centre not found.', 404);
     }
+    if (actor.role === 'CENTRE_STAFF' && actor.organisationId && actor.organisationId !== centre.id) {
+      throw new PlatformError('Permission denied: you can only register batches for your own collection centre.', 403);
+    }
     if (centre.approvalStatus !== 'APPROVED') {
       throw new PlatformError('Collection centre must be approved by an administrator first.', 403);
     }
@@ -486,6 +489,9 @@ export class LocalCoordinationEngine {
     this.requireRole(actor, ['ADMIN', 'CENTRE_STAFF'], 'edit donation');
     const don = this.state.donations.find((d) => d.id === donationId);
     if (!don) throw new PlatformError('Donation batch not found.', 404);
+    if (actor.role === 'CENTRE_STAFF' && actor.organisationId && actor.organisationId !== don.centreId) {
+      throw new PlatformError('Permission denied: batch belongs to another collection centre.', 403);
+    }
 
     if (patch.quantityAdjustmentDelta !== undefined && patch.quantityAdjustmentDelta !== 0) {
       const nextAvail = don.quantityAvailable + patch.quantityAdjustmentDelta;
@@ -554,6 +560,9 @@ export class LocalCoordinationEngine {
       (o) => o.id === input.shelterId && o.type === 'SHELTER'
     );
     if (!shelter) throw new PlatformError('Shelter not found.', 404);
+    if (actor.role === 'SHELTER_COORDINATOR' && actor.organisationId && actor.organisationId !== shelter.id) {
+      throw new PlatformError('Permission denied: you can only submit requests for your own shelter.', 403);
+    }
     if (shelter.approvalStatus !== 'APPROVED') {
       throw new PlatformError(
         'Shelter must be approved by an administrator before submitting requests.',
@@ -611,6 +620,9 @@ export class LocalCoordinationEngine {
     this.requireRole(actor, ['ADMIN', 'SHELTER_COORDINATOR'], 'update shelter request');
     const req = this.state.requests.find((r) => r.id === requestId);
     if (!req) throw new PlatformError('Shelter request not found.', 404);
+    if (actor.role === 'SHELTER_COORDINATOR' && actor.organisationId && actor.organisationId !== req.shelterId) {
+      throw new PlatformError('Permission denied: request belongs to another shelter.', 403);
+    }
     if (req.status === 'FULFILLED' || req.status === 'CANCELLED') {
       throw new PlatformError(`Cannot modify a ${req.status} request.`, 409);
     }
@@ -1085,6 +1097,9 @@ export class LocalCoordinationEngine {
     if (actor.role === 'VOLUNTEER' && task.volunteerId !== actor.id) {
       throw new PlatformError('Unauthorized: task is assigned to another volunteer.', 403);
     }
+    if (actor.role === 'CENTRE_STAFF' && actor.organisationId && task.pickupCentreId !== actor.organisationId) {
+      throw new PlatformError('Unauthorized: task pickup belongs to another collection centre.', 403);
+    }
 
     const allowedTransition: Record<TaskStatus, TaskStatus[]> = {
       AVAILABLE: [],
@@ -1200,6 +1215,9 @@ export class LocalCoordinationEngine {
     this.requireRole(actor, ['SHELTER_COORDINATOR', 'ADMIN'], 'confirm delivery receipt');
     const task = this.state.tasks.find((t) => t.id === taskId);
     if (!task) throw new PlatformError('Delivery task not found.', 404);
+    if (actor.role === 'SHELTER_COORDINATOR' && actor.organisationId && task.destinationShelterId !== actor.organisationId) {
+      throw new PlatformError('Unauthorized: delivery belongs to another shelter.', 403);
+    }
     if (task.status !== 'DELIVERED') {
       throw new PlatformError(
         'Delivery receipt can only be confirmed once task status is DELIVERED.',
@@ -1275,8 +1293,7 @@ export class LocalCoordinationEngine {
       task.donationId,
       'RECEIPT_CONFIRMED',
       actor,
-      `Shelter confirmed ${input.receivedQuantity}/${task.quantity} units${
-        input.damagedOrMissingNotes ? ` (Note: ${input.damagedOrMissingNotes})` : ''
+      `Shelter confirmed ${input.receivedQuantity}/${task.quantity} units${input.damagedOrMissingNotes ? ` (Note: ${input.damagedOrMissingNotes})` : ''
       }`,
       task.id
     );
@@ -1316,6 +1333,9 @@ export class LocalCoordinationEngine {
         }
         if (actor.role === 'VOLUNTEER' && task.volunteerId !== actor.id) {
           throw new PlatformError('Unauthorized: only the assigned volunteer can scan pickup.', 403);
+        }
+        if (actor.role === 'CENTRE_STAFF' && actor.organisationId && task.pickupCentreId !== actor.organisationId) {
+          throw new PlatformError('Unauthorized: batch pickup belongs to another collection centre.', 403);
         }
         this.updateTaskStatus(actor, task.id, 'PICKED_UP');
         return { task, message: `QR verified: ${task.taskCode} marked PICKED_UP.` };
